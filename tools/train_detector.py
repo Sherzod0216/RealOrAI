@@ -42,7 +42,7 @@ N_TEST = int(os.environ.get("N_TEST", "1000"))       # per class for testing
 torch.set_num_threads(os.cpu_count() or 4)
 
 # ---------- data ----------
-cfg = json.loads(os.environ.get("DATA_CFG", "{}"))   # column names, filled in after tools/inspect_data.py
+cfg = json.loads(os.environ.get("DATA_CFG") or "{}")   # column names, filled in after tools/inspect_data.py
 IMG_COL = cfg.get("image", "Image")
 AI_COL = cfg.get("label_ai", "Label_A")              # 0 = real, 1 = AI
 SRC_COL = cfg.get("label_src", "Label_B")            # 0 = real, 1..5 = generator
