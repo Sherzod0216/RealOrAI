@@ -50,12 +50,11 @@ SRC_NAMES = cfg.get("src_names", ["real (COCO)", "SD 2.1", "SDXL", "SD 3", "DALL
 TRAIN_SPLIT, TEST_SPLIT = cfg.get("train_split", "train"), cfg.get("test_split", "validation")
 
 
-def take(split, n_per_class, seed):
-    """Up to n real and n AI pictures (AI spread over the generators), read in streaming mode."""
-    ds = load_dataset(REPO, split=split, streaming=True).shuffle(seed=seed, buffer_size=2000)
+def stream(split, n_per_class, seed):
+    """Yields up to n real and n AI pictures (AI spread over the generators), read in streaming mode."""
+    ds = load_dataset(REPO, split=split, streaming=True).shuffle(seed=seed, buffer_size=200)
     per_src = {s: 0 for s in range(len(SRC_NAMES))}
     cap = {0: n_per_class, **{s: n_per_class // (len(SRC_NAMES) - 1) + 1 for s in range(1, len(SRC_NAMES))}}
-    out = []
     for row in ds:
         s = int(row[SRC_COL]) if SRC_COL in row else (0 if int(row[AI_COL]) == 0 else 1)
         if per_src.get(s, 0) >= cap.get(s, 0):
@@ -63,9 +62,8 @@ def take(split, n_per_class, seed):
                 break
             continue
         per_src[s] = per_src.get(s, 0) + 1
-        out.append((row[IMG_COL].convert("RGB"), int(row[AI_COL]), s))
+        yield row[IMG_COL].convert("RGB"), int(row[AI_COL]), s
     print(split, "taken per source:", per_src)
-    return out
 
 
 # ---------- CLIP features ----------
@@ -82,19 +80,32 @@ def embed(images, bs=32):
     return np.concatenate(out)
 
 
-def features(items, tag):
-    """{condition: (X, y_ai, y_src)} for every condition of the Telegram simulation."""
-    res = {}
-    for cond in CONDITIONS:
-        t = time.time()
-        imgs = [apply(img, cond, seed=k) for k, (img, _, _) in enumerate(items)]
-        res[cond] = (embed(imgs), np.array([a for _, a, _ in items]), np.array([s for _, _, s in items]))
-        print(f"{tag} {cond}: {len(imgs)} pictures in {time.time() - t:.0f} s")
-    return res
+def features(split, n_per_class, seed, tag, batch=32):
+    """{condition: (X, y_ai, y_src)}. Pictures are processed in small batches and not kept in memory."""
+    feats = {c: [] for c in CONDITIONS}
+    ys, ss, buf = [], [], []
+    t = time.time()
+
+    def flush():
+        for cond in CONDITIONS:
+            feats[cond].append(embed([apply(img, cond, seed=k) for k, img in buf]))
+        buf.clear()
+
+    for k, (img, a, s) in enumerate(stream(split, n_per_class, seed)):
+        img.thumbnail((1536, 1536))
+        buf.append((k, img)); ys.append(a); ss.append(s)
+        if len(buf) == batch:
+            flush()
+        if k % 500 == 0:
+            print(f"{tag}: {k} pictures, {time.time() - t:.0f} s", flush=True)
+    if buf:
+        flush()
+    y, s = np.array(ys), np.array(ss)
+    return {c: (np.concatenate(feats[c]), y, s) for c in CONDITIONS}
 
 
-train = features(take(TRAIN_SPLIT, N_TRAIN, 1), "train")
-test = features(take(TEST_SPLIT, N_TEST, 2), "test")
+train = features(TRAIN_SPLIT, N_TRAIN, 1, "train")
+test = features(TEST_SPLIT, N_TEST, 2, "test")
 
 # ---------- detectors ----------
 def fit(conds):
