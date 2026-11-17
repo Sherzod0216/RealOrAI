@@ -1,0 +1,41 @@
+19 files; first: ['.gitattributes', 'README.md', 'data/test-00000-of-00008.parquet', 'data/test-00001-of-00008.parquet', 'data/test-00002-of-00008.parquet', 'data/test-00003-of-00008.parquet', 'data/test-00004-of-00008.parquet', 'data/test-00005-of-00008.parquet', 'data/test-00006-of-00008.parquet', 'data/test-00007-of-00008.parquet', 'data/train-00000-of-00007.parquet', 'data/train-00001-of-00007.parquet', 'data/train-00002-of-00007.parquet', 'data/train-00003-of-00007.parquet', 'data/train-00004-of-00007.parquet', 'data/train-00005-of-00007.parquet', 'data/train-00006-of-00007.parquet', 'data/validation-00000-of-00002.parquet', 'data/validation-00001-of-00002.parquet']
+splits: ['validation', 'train', 'test']
+== validation {'Caption': Value('string'), 'Image': Image(mode=None, decode=True), 'Label_A': Value('int32'), 'Label_B': Value('int32')}
+{'Caption': 'a toilet sits next to a shower an sink ', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
+{'Caption': 'A TV sitting on top of a table next to a laptop computer.', 'Image': '<image (512, 326) RGB>', 'Label_A': 0, 'Label_B': 0}
+{'Caption': 'Two giraffes eat from a pot attached to a fence.', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'The kitchen has many grill with pots hanging all around.', 'Image': '<image (270, 270) RGB>', 'Label_A': 1, 'Label_B': 4}
+{'Caption': 'some road signs besides a road in the street', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'A fighter jet sitting on top of an airport tarmac.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 2}
+{'Caption': 'a bathroom with a sink and a toilet', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 2}
+{'Caption': 'a man standing on a sidewalk outside a parkded bus', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'Two guys in coats standing next to a stop sign ', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'a red train parked in front of a train station.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
+{'Caption': 'A large giraffe standing in front of a lush green wilderness.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
+{'Caption': 'A kitchen filled with white appliances and wooden cabinets.', 'Image': '<image (480, 640) RGB>', 'Label_A': 0, 'Label_B': 0}
+== train {'Caption': Value('string'), 'Image': Image(mode=None, decode=True), 'Label_A': Value('int32'), 'Label_B': Value('int32')}
+{'Caption': 'Two tall giraffe standing next to each other on a  field.', 'Image': '<image (640, 480) RGB>', 'Label_A': 0, 'Label_B': 0}
+{'Caption': 'Two tall giraffe standing next to each other on a  field.', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'Two tall giraffe standing next to each other on a  field.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 2}
+{'Caption': 'Two tall giraffe standing next to each other on a  field.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
+{'Caption': 'Two tall giraffe standing next to each other on a  field.', 'Image': '<image (270, 270) RGB>', 'Label_A': 1, 'Label_B': 4}
+{'Caption': 'Two tall giraffe standing next to each other on a  field.', 'Image': '<image (436, 436) RGB>', 'Label_A': 1, 'Label_B': 5}
+{'Caption': 'a close up of a street sign with a mountain in the background', 'Image': '<image (480, 640) RGB>', 'Label_A': 0, 'Label_B': 0}
+{'Caption': 'a close up of a street sign with a mountain in the background', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'a close up of a street sign with a mountain in the background', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 2}
+{'Caption': 'a close up of a street sign with a mountain in the background', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
+{'Caption': 'a close up of a street sign with a mountain in the background', 'Image': '<image (270, 270) RGB>', 'Label_A': 1, 'Label_B': 4}
+{'Caption': 'a close up of a street sign with a mountain in the background', 'Image': '<image (436, 436) RGB>', 'Label_A': 1, 'Label_B': 5}
+== test {'Caption': Value('string'), 'Image': Image(mode=None, decode=True), 'Label_A': Value('int32'), 'Label_B': Value('int32')}
+{'Caption': 'School buses parked along the curb of a city street.', 'Image': '<image (436, 436) RGB>', 'Label_A': 1, 'Label_B': 5}
+{'Caption': 'A distant airplane high up into the sky.', 'Image': '<image (427, 640) RGB>', 'Label_A': 0, 'Label_B': 0}
+{'Caption': 'A herd of cattle laying in the grass on the ground.', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'A dog on a leash in front of a closed door', 'Image': '<image (640, 416) RGB>', 'Label_A': 0, 'Label_B': 0}
+{'Caption': 'The large winged bird is looking for some prey.', 'Image': '<image (436, 436) RGB>', 'Label_A': 1, 'Label_B': 5}
+{'Caption': 'This motorcycle is parked on the side of the grass.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 2}
+{'Caption': 'A bus is passing through an intersection beside a building.', 'Image': '<image (768, 768) RGB>', 'Label_A': 1, 'Label_B': 1}
+{'Caption': 'Shears and knives are in a cutting block.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
+{'Caption': 'The yellow fire hydrant is next to the bushes.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
+{'Caption': 'a man standing in a bathroom looking into a mirror', 'Image': '<image (270, 270) RGB>', 'Label_A': 1, 'Label_B': 4}
+{'Caption': 'A white passenger train traveling down train tracks.', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 2}
+{'Caption': 'a street light is hanging on a pole', 'Image': '<image (1024, 1024) RGB>', 'Label_A': 1, 'Label_B': 3}
