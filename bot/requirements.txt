@@ -1,0 +1,5 @@
+python-telegram-bot==21.6
+transformers==4.46.3
+torch>=2.2
+pillow>=10.0
+numpy>=1.26

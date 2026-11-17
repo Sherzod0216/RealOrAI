@@ -1,0 +1,25 @@
+name: Inspect dataset
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --quiet datasets pillow huggingface_hub
+      - run: python tools/inspect_data.py | tee data_structure.txt
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data_structure.txt
+          git commit -m "Dataset structure" || true
+          git pull --rebase && git push

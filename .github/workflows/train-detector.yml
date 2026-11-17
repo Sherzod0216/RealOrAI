@@ -1,0 +1,42 @@
+name: Train detector
+
+# Actions tab > Train detector > Run workflow. CPU only, about 1-2 hours.
+on:
+  workflow_dispatch:
+    inputs:
+      n_train:
+        description: "pictures per class for training"
+        default: "2000"
+      n_test:
+        description: "pictures per class for testing"
+        default: "1000"
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers==4.46.3" datasets pillow scikit-learn numpy
+      - name: Train and test
+        env:
+          N_TRAIN: ${{ inputs.n_train }}
+          N_TEST: ${{ inputs.n_test }}
+          DATA_CFG: ${{ vars.DATA_CFG }}
+        run: python tools/train_detector.py
+      - name: Commit detector and results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bot/detector.npz results.md results.json
+          git commit -m "Trained detector + results"
+          git pull --rebase && git push
