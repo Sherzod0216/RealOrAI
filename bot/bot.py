@@ -97,7 +97,7 @@ async def on_image(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 def main() -> None:
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    token = "".join(os.environ.get("TELEGRAM_BOT_TOKEN", "").split())   # drop spaces / line breaks from pasting
     if not token:
         raise SystemExit("Set TELEGRAM_BOT_TOKEN first (the token from @BotFather).")
     app = Application.builder().token(token).build()
