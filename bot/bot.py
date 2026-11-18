@@ -32,6 +32,7 @@ from transformers import CLIPModel, CLIPProcessor
 HERE = pathlib.Path(__file__).resolve().parent
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
 log = logging.getLogger("realorai")
+logging.getLogger("httpx").setLevel(logging.WARNING)   # its request lines contain the bot token
 
 det = np.load(HERE / "detector.npz", allow_pickle=True)
 CLIP_NAME = str(det["clip_model"])
