@@ -26,6 +26,7 @@ import torch
 from PIL import Image
 from telegram import Update
 from telegram.constants import ChatAction
+from telegram.error import InvalidToken
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 from transformers import CLIPModel, CLIPProcessor
 
@@ -104,7 +105,10 @@ def main() -> None:
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_image))
     log.info("bot is running — press Ctrl+C to stop")
-    app.run_polling()
+    try:
+        app.run_polling()
+    except InvalidToken:
+        raise SystemExit("Telegram rejected TELEGRAM_BOT_TOKEN, get a new one from @BotFather.") from None   # its message contains the token
 
 
 if __name__ == "__main__":
