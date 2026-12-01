@@ -20,6 +20,7 @@ import io
 import logging
 import os
 import pathlib
+import time
 
 import numpy as np
 import torch
@@ -71,14 +72,30 @@ def verdict(p: float, lang_uz: bool = True) -> str:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    log.info("/start from user %s", update.effective_user.id)
     await update.message.reply_text(
         "Salom! Menga rasm yuboring (foto, fayl yoki skrinshot) — men uni haqiqiy foto yoki AI yaratgan rasm ekanini aytaman.\n\n"
         "Hi! Send me a picture and I'll tell you whether it looks real or AI-generated."
     )
 
 
+RATE_LIMIT, RATE_WINDOW = 10, 60   # images per user per minute, so nobody can flood the bot
+recent: dict[int, list[float]] = {}
+
+
+def too_many(user_id: int) -> bool:
+    now = time.monotonic()
+    times = [t for t in recent.get(user_id, []) if now - t < RATE_WINDOW]
+    recent[user_id] = times + [now]
+    return len(times) >= RATE_LIMIT
+
+
 async def on_image(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     msg = update.message
+    if too_many(msg.from_user.id):
+        if len(recent[msg.from_user.id]) == RATE_LIMIT + 1:            # warn once, then stay silent
+            await msg.reply_text("Juda ko'p rasm. Bir daqiqadan keyin qayta urinib ko'ring. / Too many images, try again in a minute.")
+        return
     if msg.photo:
         tg_file = await msg.photo[-1].get_file()                     # largest size Telegram kept
         source = "photo"
@@ -102,8 +119,9 @@ def main() -> None:
     if not token:
         raise SystemExit("Set TELEGRAM_BOT_TOKEN first (the token from @BotFather).")
     app = Application.builder().token(token).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_image))
+    private = filters.ChatType.PRIVATE   # ignore groups, so the bot cannot be used to spam them
+    app.add_handler(CommandHandler("start", start, filters=private))
+    app.add_handler(MessageHandler(private & (filters.PHOTO | filters.Document.IMAGE), on_image))
     log.info("bot is running — press Ctrl+C to stop")
     try:
         app.run_polling()
