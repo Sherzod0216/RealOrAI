@@ -1,0 +1,281 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\up}[1]{\textcolor{green!45!black}{#1}}
+
+\title{\textbf{Real or AI? Detecting AI-Generated Images\\after They Pass through Telegram}}
+\author{Sherzod Bo'taboyev\\[2pt]
+\small Computer Vision course project, CAU\\
+\small Code: \url{https://github.com/Sherzod0216/RealOrAI} \quad Demo: Telegram bot \texttt{@realorai\_detector\_bot}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+AI image detectors are usually trained and tested on original image files, but people mostly see
+suspicious pictures after they have been shared on a messenger: compressed, forwarded and often
+screenshotted. We study this gap for Telegram. We build a simulator of three Telegram sharing
+conditions (photo upload, forward, phone screenshot) and use it with a frozen CLIP ViT-B/16
+encoder and a logistic-regression classifier, trained on real MS~COCO photos and images from five
+generators (SD~2.1, SDXL, SD~3, DALL-E~3, Midjourney~v6). A detector trained only on clean files
+stays accurate after Telegram compression (96.5\%) but drops to 71.5\% accuracy (AUC 0.78) on
+screenshots. Training on all four conditions raises screenshot accuracy to 87.8\% (AUC 0.95), at
+a cost of under one percentage point on clean images. The detector is deployed as a public
+Telegram bot that checks images and short videos.
+\end{abstract}
+
+%-------------------------------------------------------------
+\section{Introduction}
+
+\paragraph{Goal and motivation.}
+Text-to-image models now produce pictures that most people cannot tell apart from photographs.
+In Uzbekistan, as in many countries, news, rumours and advertising are widely shared through Telegram
+channels and groups, so this is where an ordinary user meets an AI-generated image and has to
+decide whether to believe it. The general goal of this project is a tool that answers
+\emph{``is this picture real or AI-generated?''} for images exactly as they arrive in Telegram,
+available inside Telegram itself.
+
+\paragraph{Problem.}
+Telegram does not deliver the original file. A picture sent as a photo is resized and re-encoded
+as JPEG; forwarding or re-sending repeats this; and many images are shared as phone screenshots,
+where the picture is shrunk and surrounded by the chat interface before being compressed again.
+These operations remove exactly the high-frequency traces that many detectors rely on, so a
+detector that scores well on a benchmark may fail on the images users actually have.
+
+\paragraph{How others tried.}
+Earlier detectors trained a CNN on images from one generator and used blur and JPEG augmentation
+to generalise~\cite{wang2020cnn}. Later work showed that a linear classifier on frozen CLIP
+features generalises well to unseen generators~\cite{ojha2023univfd,cozzolino2024raising}.
+These studies report robustness mainly to generic JPEG and resizing, not to the specific chain
+of operations of a messenger, and screenshots are usually not tested.
+
+\paragraph{Hypothesis.}
+\emph{A CLIP-based detector trained only on clean images will lose accuracy on images that pass
+through Telegram, especially screenshots; training the same detector on simulated Telegram
+conditions will recover most of that accuracy without a noticeable loss on clean images.}
+
+\paragraph{Objectives.}
+(O1) Build a reproducible simulator of three Telegram sharing conditions.
+(O2) Train two detectors with identical architecture and data: A on clean images only,
+B on clean and simulated Telegram images.
+(O3) Evaluate both on every condition and every generator with accuracy and ROC AUC.
+(O4) Deploy the better detector as a Telegram bot for images and short videos.
+
+%-------------------------------------------------------------
+\section{Related Work}
+
+\paragraph{AI-generated image detection.}
+Wang et al.~\cite{wang2020cnn} showed that a ResNet trained on ProGAN images with blur and JPEG
+augmentation transfers to other GANs. For diffusion models, Corvi et al.~\cite{corvi2023detection}
+found that detectors trained on GANs transfer poorly and that compression and resizing hurt
+performance. DIRE~\cite{wang2023dire} uses the reconstruction error of a diffusion model as a
+signal. Large benchmarks such as GenImage~\cite{zhu2023genimage} evaluate generalisation across
+many generators.
+
+\paragraph{CLIP features for detection.}
+Ojha et al.~\cite{ojha2023univfd} (UnivFD) showed that a nearest-neighbour or linear classifier
+on frozen CLIP~\cite{radford2021clip} features generalises to unseen generators far better than
+a fully trained network, because the classifier cannot overfit to generator-specific artefacts.
+Cozzolino et al.~\cite{cozzolino2024raising} confirmed that CLIP-based detectors trained on few
+examples are robust and generalise well. Our detector follows this design.
+
+\paragraph{Detection after social-media sharing and dataset bias.}
+Marra et al.~\cite{marra2018social} showed early that detectors of GAN images lose accuracy on
+images compressed by social networks such as Twitter. Grommelt et al.~\cite{grommelt2024fake}
+showed that detection datasets often contain shortcuts: real images are JPEG files while
+generated images are PNG, and image sizes differ, so a detector may learn the file format rather
+than generation. Both results motivate testing on degraded images. We are not aware of work that
+models Telegram specifically, including screenshots.
+
+\paragraph{Data.}
+We use the Defactify / MS~COCOAI dataset~\cite{roy2025defactify}: real MS~COCO
+photos~\cite{lin2014coco} and, for the same captions, images generated by SD~2.1, SDXL, SD~3,
+DALL-E~3 and Midjourney~v6. Because each caption has a real photo and AI versions, the content
+of the two classes is matched.
+
+%-------------------------------------------------------------
+\section{Methodology}
+
+\subsection{Telegram simulation}
+Telegram does not publish its processing settings, so we approximate them with Pillow
+(\texttt{tools/telegram\_sim.py}). Parameters are randomised per image so that the detector cannot
+learn one fixed setting:
+\begin{itemize}\itemsep0pt
+  \item \textbf{clean}: the original file.
+  \item \textbf{tg\_photo} (sent as a photo): longest side at most 1280\,px (bicubic),
+        JPEG quality 78--90.
+  \item \textbf{tg\_forward} (forwarded / re-sent): \texttt{tg\_photo}, then resized to a longest
+        side of 1280, 960 or 800\,px and JPEG quality 70--85.
+  \item \textbf{screenshot}: the picture is scaled to 780--1000\,px and pasted at a random
+        position on a phone screen of $1080\times2220$, $2340$ or $2400$\,px with a dark or light chat
+        background, a title bar and an input bar; the whole screen is then sent as a
+        \texttt{tg\_photo}.
+\end{itemize}
+Figure~\ref{fig:conditions} shows one real and one AI image under each condition.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/conditions.png}
+  \caption{A real MS~COCO photo and an SD~3 image under the four simulated conditions.
+  In a screenshot the picture covers only part of the frame and is compressed twice.}
+  \label{fig:conditions}
+\end{figure}
+
+\subsection{Detector}
+Following UnivFD~\cite{ojha2023univfd}, the detector is a frozen CLIP image encoder plus a linear
+classifier (\texttt{tools/train\_detector.py}):
+\begin{enumerate}\itemsep0pt
+  \item CLIP ViT-B/16 (\url{openai/clip-vit-base-patch16}) maps the image (resized and
+        centre-cropped to $224\times224$ by the CLIP preprocessor) to a 512-dimensional embedding
+        $e$, normalised to unit length.
+  \item The embedding is standardised with the training mean and standard deviation, and a
+        logistic-regression classifier ($C=1$) gives
+        $P(\text{AI}) = \sigma\big(w^\top (e-\mu)/s + b\big)$.
+  \item The image is labelled AI-generated if $P(\text{AI}) \ge 0.5$.
+\end{enumerate}
+Only the logistic regression (513 parameters) is trained, so training runs on a CPU. It was
+done in a GitHub Actions workflow (about 1--2 hours).
+
+\paragraph{Two detectors.}
+\textbf{Detector A (clean-only)} is trained on the embeddings of the clean images, as in most papers.
+\textbf{Detector B (Telegram-aware)} is trained on the same images in all four conditions.
+Everything else (images, encoder, classifier, hyper-parameters) is identical, so any difference
+comes from the training conditions alone.
+
+\subsection{Telegram bot}
+Detector B is deployed in a Telegram bot (\texttt{bot/bot.py}, \texttt{python-telegram-bot}),
+which runs on a Mac as a background service.
+\textbf{Images} can be sent as a photo, a file or a screenshot; the bot replies with a verdict
+(``AI-generated'' or ``real photo'', ``very likely'' when $P\ge0.85$ or $P\le0.15$) and the
+probability, in Uzbek or English.
+\textbf{Videos} of up to 60\,s (\texttt{bot/video.py}) are sampled at 2 frames per second and each
+frame is scored by the same image detector. Scores are smoothed with a 2\,s moving average,
+frames above the threshold are joined into segments (gaps up to 1\,s merged, segments shorter
+than 1\,s dropped), and the video is reported as real, partly AI, or AI as a whole
+($\ge$90\% of its length). Up to three AI segments are sent back as clips with a red frame and
+their probability. The bot only answers in private chats and limits each user to 10 requests per
+minute.
+
+%-------------------------------------------------------------
+\section{Evaluation}
+
+\paragraph{Data split.}
+Images are streamed from the dataset with fixed seeds. The training set comes from the
+\texttt{train} split: 2000 real photos and 2005 AI images (401 per generator). The test set comes
+from the separate \texttt{validation} split: 1000 real photos and 1005 AI images (201 per
+generator). Every image is first limited to 1536\,px on its longest side and then processed in
+all four conditions, so detector B is trained on $4\times4005 = 16{,}020$ embeddings. Each test
+image is evaluated in every condition.
+
+\paragraph{Metrics.}
+For each detector and test condition we report (i) accuracy at threshold 0.5 on all 2005 test
+images, (ii) ROC AUC, which does not depend on the threshold, and (iii) per-generator accuracy:
+accuracy on that generator's 201 images together with all 1000 real test photos. We also report
+accuracy on the real photos alone (the true-negative rate), because wrongly calling a real photo
+fake is the most harmful error for users.
+
+\paragraph{Comparison.}
+The hypothesis is tested by comparing A and B on the same test images: it is supported if
+B is clearly better than A under Telegram conditions while staying close to A on clean images.
+
+%-------------------------------------------------------------
+\section{Results}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/accuracy.png}
+  \caption{Accuracy and ROC AUC of detector A (clean-only) and B (Telegram-aware) per test condition.}
+  \label{fig:accuracy}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llcccccccc}
+\toprule
+Det. & Test condition & Acc. & AUC & SD 2.1 & SDXL & SD 3 & DALL-E 3 & MJ v6 & Real \\
+\midrule
+A & clean       & .969 & .996 & .968 & .973 & .972 & .973 & .968 & .971 \\
+  & tg\_photo   & .965 & .995 & .961 & .968 & .967 & .969 & .963 & .966 \\
+  & tg\_forward & .963 & .994 & .963 & .971 & .967 & .973 & .965 & .970 \\
+  & screenshot  & .715 & .782 & .715 & .732 & .719 & .674 & .684 & .700 \\
+\midrule
+B & clean       & .960 & .992 & .960 & .969 & .965 & .970 & .962 & .968 \\
+  & tg\_photo   & .957 & .991 & .956 & .967 & .963 & .966 & .958 & .964 \\
+  & tg\_forward & .954 & .991 & .959 & .974 & .965 & .974 & .964 & .974 \\
+  & screenshot  & \up{.878} & \up{.950} & \up{.880} & \up{.900} & \up{.890} & \up{.894} & \up{.868} & \up{.891} \\
+\bottomrule
+\end{tabular}
+\caption{Results on the test set (1000 real + 1005 AI images). Generator columns: accuracy on that
+generator's images together with the real test photos. ``Real'': accuracy on real photos only.}
+\label{tab:results}
+\end{table}
+
+Table~\ref{tab:results} and Figure~\ref{fig:accuracy} give the results.
+
+\paragraph{Clean images.} Detector A reaches 96.9\% accuracy and 0.996 AUC, with all five
+generators between 96.8\% and 97.3\%. This confirms that frozen CLIP features with a linear
+classifier separate these generators from real photos well.
+
+\paragraph{Telegram compression and forwarding.} Contrary to the first part of our hypothesis,
+detector A barely changes after Telegram photo compression ($-0.4$ points) and forwarding
+($-0.6$ points); AUC stays at 0.994 or above. The semantic CLIP features are already robust
+to JPEG compression and moderate resizing.
+
+\paragraph{Screenshots.} Screenshots are where the clean-only detector fails: accuracy drops to
+71.5\% and AUC to 0.782. It is worst on DALL-E~3 (67.4\%) and Midjourney~v6 (68.4\%), and it
+calls 30\% of real screenshots AI-generated. Detector B reaches 87.8\% accuracy and 0.950 AUC on
+screenshots, \textbf{+16.3 points} accuracy and +0.17 AUC over A, and improves every generator
+(by 16--22 points) as well as the real photos (70.0\% $\rightarrow$ 89.1\%).
+
+\paragraph{Cost on clean images.} Detector B is 0.8--0.9 points below A on clean, photo and
+forwarded images (e.g.\ 96.0\% vs 96.9\% on clean). With about 2000 test images, the 95\%
+confidence interval of an accuracy near 96\% is roughly $\pm0.9$ points, so this cost is at the
+edge of measurement noise, while the screenshot gain is far outside it.
+
+\paragraph{The bot.} The bot has been running as a background service since December 2026 and answers
+image and video requests in private chats. The video mode applies the image detector frame by
+frame; we have not measured its accuracy, because the detector has not been trained or
+tested on AI-generated video.
+
+%-------------------------------------------------------------
+\section{Conclusion}
+
+We asked whether an AI image detector still works on images as they arrive through Telegram.
+The hypothesis is \emph{partly} supported. A CLIP-based detector trained only on clean images is
+already robust to Telegram's photo compression and forwarding, so for these conditions
+Telegram-aware training is not needed. Screenshots, however, reduce its accuracy from 96.9\% to
+71.5\%, and training on simulated Telegram conditions recovers most of this (87.8\%, AUC 0.95)
+while costing less than one point on clean images. The resulting detector is available to anyone
+as the Telegram bot \texttt{@realorai\_detector\_bot}.
+
+\paragraph{Limitations.}
+(1) The Telegram conditions are simulated with typical values, not measured from Telegram itself,
+and detector B is tested on the same simulator it was trained on, so its screenshot result is
+likely optimistic for real screenshots. (2) Results come from one training run on about 2000 test
+images; we report no repeated runs. (3) Real COCO photos and generated images differ in size and
+file format, a known shortcut in this kind of dataset~\cite{grommelt2024fake}; CLIP's resizing to
+$224\times224$ reduces but may not remove it. (4) Only five generators were used; newer generators
+are untested. (5) The video mode is not evaluated.
+
+\paragraph{Future work.}
+Collect a test set of images actually sent, forwarded and screenshotted through Telegram on
+several phones; test on newer generators; check for the size and format shortcut by matching
+sizes and formats of both classes; and train and evaluate the video mode on AI-generated video.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}
