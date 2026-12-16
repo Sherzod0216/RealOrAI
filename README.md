@@ -4,7 +4,7 @@ Computer Vision course project (Sherzod Bo'taboyev, CAU): detecting AI-generated
 Telegram** (compression, forwarding, screenshots), with a CLIP-based detector and a Telegram bot demo
 ([@realorai_detector_bot](https://t.me/realorai_detector_bot)).
 
-**Paper:** [paper/main.pdf](paper/main.pdf) (LaTeX source in `paper/`)
+**Paper:** [paper/main.pdf](paper/main.pdf) (LaTeX source in `paper/`) · **Slides:** [presentation/RealOrAI_slides.pdf](presentation/RealOrAI_slides.pdf)
 
 ## What was done
 
@@ -42,6 +42,7 @@ recovers most of the loss. Full per-generator results: [results.md](results.md).
 | `bot/bot.py`, `bot/video.py` | the Telegram bot (uses `bot/detector.npz`) |
 | `.github/workflows/` | training runs in GitHub Actions (no GPU needed) |
 | `paper/` | the paper (LaTeX + PDF) |
+| `presentation/` | the final presentation (7 slides, PDF) |
 
 ## Reproduce
 
